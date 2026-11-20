@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Gedik Labs — developer icon: geometric "G"; the gap in the ring is the "gedik" (pass), the green point is the lab's output -->
+  <rect width="512" height="512" fill="#0C1626"/>
+  <path d="M 355 157 A 140 140 0 1 0 396 256" fill="none" stroke="#F4F7FB" stroke-width="50"/>
+  <path d="M 266 256 H 421" fill="none" stroke="#F4F7FB" stroke-width="50"/>
+  <circle cx="392" cy="128" r="26" fill="#21E07B"/>
+</svg>

@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "server",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["--watch", "server/index.ts"],
+      "env": { "OZTURK_DATA": "./data" },
+      "port": 3000
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "bunx",
+      "runtimeArgs": ["vite"],
+      "port": 5173
+    }
+  ]
+}

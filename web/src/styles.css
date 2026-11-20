@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --color-brand-50: #eff6ff;
+  --color-brand-100: #dbeafe;
+  --color-brand-600: #1d4ed8;
+  --color-brand-700: #1e40af;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+@keyframes flash {
+  from {
+    background-color: #fef9c3;
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.flash {
+  animation: flash 0.9s ease-out;
+}
+@keyframes scanline {
+  0%,
+  100% {
+    transform: translateY(-38px);
+  }
+  50% {
+    transform: translateY(38px);
+  }
+}
+.scanline {
+  animation: scanline 2s ease-in-out infinite;
+}
