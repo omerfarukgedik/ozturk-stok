@@ -11,9 +11,11 @@ Uygulama dükkandaki Windows bilgisayarda çalışır. Veriler o bilgisayarda du
 1. GitHub'daki sürüm sayfasından (Releases) `OzturkStok-1.0.0.zip` dosyasını indirip açın.
 2. İçindeki `OzturkStok` klasörünü `C:\OzturkStok` olarak kopyalayın. Masaüstüne ya da İndirilenler'e koymayın.
 
-Klasörde şunlar olmalı: `ozturk-stok.exe`, `Ozturk Stok.vbs`, `baslangica-ekle.bat`, `ozturk.ico`, bu dosya. Arayüz ve başlangıç ürün listesi exe'nin içindedir.
+Klasörde şunlar olmalı: `ozturk-stok.exe`, `baslangica-ekle.bat`, `ozturk.ico`, bu dosya. Arayüz ve başlangıç ürün listesi exe'nin içindedir.
 
-Sadece `ozturk-stok.exe` dosyasını indirip bir klasöre koymak da yeterlidir; çift tıklayınca açılır. Bu durumda arkada siyah bir konsol penceresi görünür (kapatmayın, küçültün). Konsolsuz açılış ve kısayollar için zip'i kullanın.
+Sadece `ozturk-stok.exe` dosyasını indirip bir klasöre koymak da yeterlidir; çift tıklayınca açılır. Kısayollar için zip'i kullanın.
+
+1.0.0 sürümünden geçiyorsanız: yeni klasörü eskisinin üzerine kopyalayın (`data\` korunur) ve `baslangica-ekle.bat` dosyasını bir kez daha çalıştırın.
 
 ## 2. Kısayolları oluşturun
 
@@ -102,7 +104,11 @@ Yeni sürümde sadece `ozturk-stok.exe` dosyasını değiştirin (önce Görev Y
 - **Telefon bağlanamıyor:** Telefon dükkan Wi-Fi'ında mı? Bilgisayarın IP adresi değişmiş olabilir (Ayarlar'da güncel adres yazar). Güvenlik Duvarı'nda `ozturk-stok.exe` için "Özel ağ" izni açık mı?
 - **Kamera açılmıyor:** Adres `https://` ile mi başlıyor? Değilse 4. adımdaki sertifika kurulumunu yapın.
 - **Fiş yazdırma penceresi çıkıyor:** Uygulamayı masaüstündeki kısayoldan açın. Açık başka bir Edge penceresinden açılırsa pencere çıkabilir.
-- **Kayıt defteri:** Hatalar `C:\OzturkStok\data\log.txt` dosyasına yazılır.
+- **Kısayola tıklayınca hiçbir şey olmuyor:**
+  1. Birkaç saniye bekleyin; ilk açılış 5-10 saniye sürebilir. Uygulama açılamazsa hata mesajı ekrana gelir.
+  2. `C:\OzturkStok\data\log.txt` var mı? Yoksa exe hiç çalışmamıştır. **Windows Güvenliği → Virüs ve tehdit koruması → Koruma geçmişi**'ne bakın; `ozturk-stok.exe` engellendiyse "İzin ver" deyin (imzasız exe'lerde yanlış alarm olabilir).
+  3. `log.txt` varsa son satırları uygulamayı yapan kişiye gönderin.
+- **Kayıt defteri:** Açılış adımları ve hatalar `C:\OzturkStok\data\log.txt` dosyasına yazılır.
 
 ---
 

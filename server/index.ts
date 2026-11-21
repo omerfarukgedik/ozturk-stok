@@ -5,8 +5,9 @@ import { scheduleDailyBackup } from "./backup";
 import { importProductsCsv } from "./csv";
 import { openDb } from "./db";
 import { embeddedFiles, embeddedSeed } from "./embedded";
+import pkg from "../package.json";
 
-const VERSION = "1.0.0";
+const VERSION = pkg.version;
 const args = new Set(process.argv.slice(2));
 
 // Compiled .exe: everything lives next to the executable. Dev: project root.
@@ -21,11 +22,33 @@ const HTTPS_PORT = Number(process.env.HTTPS_PORT ?? 3443);
 const logFile = join(dataDir, "log.txt");
 function log(msg: string) {
   const line = `[${new Date().toLocaleString("tr-TR")}] ${msg}`;
-  console.log(line);
+  try {
+    console.log(line);
+  } catch {}
   try {
     appendFileSync(logFile, line + "\n");
   } catch {}
 }
+
+// The Windows exe has no console window, so a start-up failure would otherwise be
+// invisible: write it to data/log.txt and show it in a message box.
+function fatal(msg: string): never {
+  log(`HATA: ${msg}`);
+  if (process.platform === "win32") {
+    try {
+      Bun.spawnSync(
+        ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command",
+          "Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show($env:OZ_MSG, 'Öztürk Stok', 'OK', 'Error') | Out-Null"],
+        { env: { ...process.env, OZ_MSG: `Öztürk Stok açılamadı.\n\n${msg}\n\nAyrıntılar: ${logFile}` } },
+      );
+    } catch {}
+  }
+  process.exit(1);
+}
+process.on("uncaughtException", (e) => fatal(e instanceof Error ? e.stack ?? e.message : String(e)));
+process.on("unhandledRejection", (e) => fatal(e instanceof Error ? e.stack ?? e.message : String(e)));
+
+log(`Başlatılıyor (${VERSION}, ${process.platform} ${process.arch}, ${process.execPath})`);
 
 // On Windows prefer Edge in app mode with its own profile, so --kiosk-printing
 // (print receipts without the dialog) always applies.
@@ -37,10 +60,17 @@ function openBrowser(url: string) {
   const opts = { stdio: ["ignore", "ignore", "ignore"] as ["ignore", "ignore", "ignore"] };
   if (process.platform === "win32") {
     const edge = EDGE_PATHS.find(existsSync);
-    if (edge) {
+    try {
+      if (!edge) throw new Error("Edge bulunamadı");
       Bun.spawn([edge, `--app=${url}`, "--kiosk-printing", `--user-data-dir=${join(dataDir, "edge-profile")}`, "--start-maximized"], opts);
-    } else {
-      Bun.spawn(["cmd", "/c", "start", "", url], opts);
+      log(`Edge açıldı: ${edge}`);
+    } catch (e) {
+      log(`Edge açılamadı (${(e as Error).message}), varsayılan tarayıcı deneniyor`);
+      try {
+        Bun.spawn(["cmd", "/c", "start", "", url], opts);
+      } catch (e2) {
+        log(`Tarayıcı açılamadı: ${(e2 as Error).message}`);
+      }
     }
   } else if (process.platform === "darwin") Bun.spawn(["open", url]);
 }
@@ -81,18 +111,27 @@ const ports = { http: HTTP_PORT, https: certDir ? HTTPS_PORT : undefined };
 
 const { app } = createApp({ db, dataDir, baseDir, publicDir, embedded: embeddedFiles, ports, version: VERSION });
 
-Bun.serve({ port: HTTP_PORT, hostname: "0.0.0.0", fetch: app.fetch, idleTimeout: 0 });
+try {
+  Bun.serve({ port: HTTP_PORT, hostname: "0.0.0.0", fetch: app.fetch, idleTimeout: 0 });
+} catch (e) {
+  fatal(`${HTTP_PORT} numaralı port açılamadı, başka bir program kullanıyor olabilir.\n${(e as Error).message}`);
+}
 log(`Öztürk Stok ${VERSION} çalışıyor: http://localhost:${HTTP_PORT}`);
 
 if (certDir) {
-  Bun.serve({
-    port: HTTPS_PORT,
-    hostname: "0.0.0.0",
-    fetch: app.fetch,
-    idleTimeout: 0,
-    tls: { cert: Bun.file(join(certDir, "cert.pem")), key: Bun.file(join(certDir, "key.pem")) },
-  });
-  log(`Telefon için HTTPS: https://<bilgisayar-ip>:${HTTPS_PORT}`);
+  try {
+    Bun.serve({
+      port: HTTPS_PORT,
+      hostname: "0.0.0.0",
+      fetch: app.fetch,
+      idleTimeout: 0,
+      tls: { cert: Bun.file(join(certDir, "cert.pem")), key: Bun.file(join(certDir, "key.pem")) },
+    });
+    log(`Telefon için HTTPS: https://<bilgisayar-ip>:${HTTPS_PORT}`);
+  } catch (e) {
+    // The shop PC must keep working even if the phone (HTTPS) side fails.
+    log(`HTTPS başlatılamadı: ${(e as Error).message}`);
+  }
 } else {
   log("certs/cert.pem bulunamadı: telefonda kamera ile okutma için HTTPS kurulumu gerekli (KURULUM.md).");
 }

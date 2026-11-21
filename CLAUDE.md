@@ -13,6 +13,6 @@ Stock, quick sale (80 mm thermal receipt), purchases, customer/supplier accounts
 
 - `bun run dev` — API (watch) + Vite on :5173 (data in `./data`).
 - `bun test` — API and price math tests. `bun run typecheck`.
-- `bun run build:win` — `dist/OzturkStok-<v>.zip` (standalone exe + `.vbs` launcher + shortcut `.bat` + `KURULUM.md`). It temporarily rewrites `server/embedded.ts` to bake `web/dist` and `seed/products.csv` into the exe, then restores the placeholder; never commit the generated version. Cross-builds from macOS cannot hide the console or set the icon; the `.vbs` launcher hides it.
+- `bun run build:win` — `dist/OzturkStok-<v>.zip` (standalone exe + shortcut `.bat` + `KURULUM.md`). It temporarily rewrites `server/embedded.ts` to bake `web/dist` and `seed/products.csv` into the exe, then restores the placeholder; never commit the generated version. Target is `bun-windows-x64-baseline` (no AVX2 needed). Cross-builds from macOS cannot set the icon; the script patches the PE subsystem to GUI itself so no console window appears. Start-up errors go to `data/log.txt` and a message box (`fatal()` in `server/index.ts`).
 
 Brand: small "Gedik Labs" mark in the sidebar, login and receipt footer (`web/public/gedik-labs-icon.svg`, from `../marka/`).

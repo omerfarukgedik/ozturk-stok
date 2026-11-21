@@ -1,5 +1,5 @@
 // Builds the Windows package: dist/OzturkStok/ (standalone exe with the UI and
-// starter product list baked in, launcher, shortcut script, docs) and a zip of it.
+// starter product list baked in, shortcut script, docs) and a zip of it.
 // Run on any OS: `bun run build:win`
 import { $ } from "bun";
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -7,7 +7,7 @@ import { join, relative, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
 const out = join(root, "dist", "OzturkStok");
-const version = "1.0.0";
+const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string };
 
 rmSync(join(root, "dist"), { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -34,43 +34,52 @@ writeFileSync(
   ].join("\n"),
 );
 const exe = join(out, "ozturk-stok.exe");
+// "baseline" runs on older shop PCs too (the default target needs AVX2).
+const target = "bun-windows-x64-baseline";
 try {
   if (process.platform === "win32") {
-    // Icon, version info and hidden console can only be set when building on Windows.
+    // Icon and version info can only be set when building on Windows.
     const ico = join(root, "scripts", "icon.ico");
-    await $`bun build server/index.ts --compile --target=bun-windows-x64 --windows-hide-console --windows-icon=${ico} --windows-title=${"Ozturk Stok"} --windows-publisher=${"Gedik Labs"} --windows-version=${version + ".0"} --outfile ${exe}`.cwd(root);
+    await $`bun build server/index.ts --compile --target=${target} --windows-hide-console --windows-icon=${ico} --windows-title=${"Ozturk Stok"} --windows-publisher=${"Gedik Labs"} --windows-version=${version + ".0"} --outfile ${exe}`.cwd(root);
   } else {
-    // Cross-build: console is hidden by the .vbs launcher instead.
-    await $`bun build server/index.ts --compile --target=bun-windows-x64 --outfile ${exe}`.cwd(root);
+    await $`bun build server/index.ts --compile --target=${target} --outfile ${exe}`.cwd(root);
+    hideConsole(exe);
   }
 } finally {
   writeFileSync(embeddedPath, original);
+}
+
+/** Same as --windows-hide-console: switch the PE subsystem from console (3) to GUI (2). */
+function hideConsole(file: string) {
+  const buf = readFileSync(file);
+  const pe = buf.readUInt32LE(0x3c);
+  if (buf.toString("latin1", pe, pe + 4) !== "PE\0\0") throw new Error("not a PE file");
+  const subsystem = pe + 24 + 68; // optional header + Subsystem offset (PE32 and PE32+)
+  if (buf.readUInt16LE(subsystem) !== 3) throw new Error(`unexpected subsystem ${buf.readUInt16LE(subsystem)}`);
+  buf.writeUInt16LE(2, subsystem);
+  writeFileSync(file, buf);
 }
 
 console.log("3/4 Dosyalar kopyalanıyor");
 cpSync(join(root, "KURULUM.md"), join(out, "KURULUM.md"));
 cpSync(join(root, "scripts", "icon.ico"), join(out, "ozturk.ico"));
 
-// Launcher: runs the exe without a console window. A second start only opens the app window.
-writeFileSync(
-  join(out, "Ozturk Stok.vbs"),
-  [
-    'Set sh = CreateObject("WScript.Shell")',
-    'dir = CreateObject("Scripting.FileSystemObject").GetParentFolderName(WScript.ScriptFullName)',
-    "sh.CurrentDirectory = dir",
-    "args = \"\"",
-    'If WScript.Arguments.Count > 0 Then args = " " & WScript.Arguments(0)',
-    'sh.Run """" & dir & "\\ozturk-stok.exe""" & args, 0, False',
-    "",
-  ].join("\r\n"),
-);
-
-// Desktop shortcut (opens the app) and Startup shortcut (starts hidden at login).
-const lnk = (folder: string, name: string, args: string) =>
-  `powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('${folder}')+'\\${name}.lnk'); $s.TargetPath='wscript.exe'; $s.Arguments='\\"%~dp0Ozturk Stok.vbs\\" ${args}'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0ozturk.ico'; $s.Save()"`;
+// Removes the "downloaded from the internet" mark (otherwise SmartScreen can block the
+// exe silently), then creates the Desktop shortcut and the Startup one (starts hidden).
+const lnk = (folder: string, args: string) =>
+  `powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('${folder}')+'\\Ozturk Stok.lnk'); $s.TargetPath='%~dp0ozturk-stok.exe'; $s.Arguments='${args}'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0ozturk.ico'; $s.Save()"`;
 writeFileSync(
   join(out, "baslangica-ekle.bat"),
-  ["@echo off", lnk("Desktop", "Ozturk Stok", ""), lnk("Startup", "Ozturk Stok", "--no-open"), "echo Masaustu ve Baslangic kisayollari olusturuldu.", "pause", ""].join("\r\n"),
+  [
+    "@echo off",
+    `powershell -NoProfile -Command "Get-ChildItem -LiteralPath '%~dp0' -Recurse | Unblock-File"`,
+    'if exist "%~dp0Ozturk Stok.vbs" del "%~dp0Ozturk Stok.vbs"',
+    lnk("Desktop", ""),
+    lnk("Startup", "--no-open"),
+    "echo Masaustu ve Baslangic kisayollari olusturuldu.",
+    "pause",
+    "",
+  ].join("\r\n"),
 );
 
 console.log("4/4 Zip hazırlanıyor");
