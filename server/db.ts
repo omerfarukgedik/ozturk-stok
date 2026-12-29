@@ -156,9 +156,10 @@ export type DB = Database;
 
 export function openDb(path: string): DB {
   const db = new Database(path, { create: true, strict: true });
+  // First, so that the statements below wait for a lock instead of failing.
+  db.exec("PRAGMA busy_timeout = 3000;");
   db.exec("PRAGMA journal_mode = WAL;");
   db.exec("PRAGMA foreign_keys = ON;");
-  db.exec("PRAGMA busy_timeout = 3000;");
   migrate(db);
   return db;
 }

@@ -34,6 +34,9 @@ function log(msg: string) {
 // invisible: write it to data/log.txt and show it in a message box.
 function fatal(msg: string): never {
   log(`HATA: ${msg}`);
+  // The message box blocks until it is closed: free the port first, or every
+  // later start would fail while the box waits behind another window.
+  httpServer?.stop(true);
   if (process.platform === "win32") {
     try {
       Bun.spawnSync(
@@ -45,8 +48,16 @@ function fatal(msg: string): never {
   }
   process.exit(1);
 }
-process.on("uncaughtException", (e) => fatal(e instanceof Error ? e.stack ?? e.message : String(e)));
-process.on("unhandledRejection", (e) => fatal(e instanceof Error ? e.stack ?? e.message : String(e)));
+let httpServer: ReturnType<typeof Bun.serve> | undefined;
+let started = false;
+// Fatal only while starting. Once running, one failed request must not take the shop's server down.
+const onError = (e: unknown) => {
+  const msg = e instanceof Error ? e.stack ?? e.message : String(e);
+  if (started) log(`HATA (çalışmaya devam ediliyor): ${msg}`);
+  else fatal(msg);
+};
+process.on("uncaughtException", onError);
+process.on("unhandledRejection", onError);
 
 log(`Başlatılıyor (${VERSION}, ${process.platform} ${process.arch}, ${process.execPath})`);
 
@@ -75,20 +86,55 @@ function openBrowser(url: string) {
   } else if (process.platform === "darwin") Bun.spawn(["open", url]);
 }
 
-// Second start (e.g. double-click on the desktop icon while running): just open the app.
 async function alreadyRunning(): Promise<boolean> {
   try {
-    const r = await fetch(`http://127.0.0.1:${HTTP_PORT}/api/status`, { signal: AbortSignal.timeout(800) });
-    return r.ok;
+    const r = await fetch(`http://127.0.0.1:${HTTP_PORT}/api/status`, { signal: AbortSignal.timeout(3000) });
+    return r.ok && "pin_set" in ((await r.json()) as object);
   } catch {
     return false;
   }
 }
 
-if (await alreadyRunning()) {
-  if (!args.has("--no-open")) openBrowser(`http://localhost:${HTTP_PORT}`);
-  process.exit(0);
+// The port is the single-instance lock, so take it before touching the database.
+// Until the app is ready, requests get 503 and a second copy keeps waiting.
+let handler: (req: Request) => Response | Promise<Response> = () => Response.json({ error: "Başlatılıyor" }, { status: 503 });
+
+function tryListen(): Error | null {
+  try {
+    httpServer = Bun.serve({ port: HTTP_PORT, hostname: "0.0.0.0", fetch: (req) => handler(req), idleTimeout: 0 });
+    return null;
+  } catch (e) {
+    return e as Error;
+  }
 }
+
+/** Take the port, or open the window of the copy that already has it and exit. */
+async function acquirePort() {
+  const waitUntil = async (ms: number) => {
+    const deadline = Date.now() + ms;
+    for (;;) {
+      const err = tryListen();
+      if (!err) return null;
+      if (await alreadyRunning()) {
+        log("Zaten çalışıyor, pencere açılıyor");
+        if (!args.has("--no-open")) openBrowser(`http://localhost:${HTTP_PORT}`);
+        process.exit(0);
+      }
+      if (Date.now() > deadline) return err;
+      await Bun.sleep(300);
+    }
+  };
+  let err = await waitUntil(15_000);
+  if (err && compiled && process.platform === "win32") {
+    log("Önceki kopya yanıt vermiyor, kapatılıp yeniden deneniyor");
+    Bun.spawnSync(["taskkill", "/F", "/IM", basename(process.execPath), "/FI", `PID ne ${process.pid}`]);
+    err = await waitUntil(5_000);
+  }
+  if (err) {
+    fatal(`${HTTP_PORT} numaralı port açılamadı, başka bir program kullanıyor olabilir.\n${(err as { code?: string }).code ?? ""} ${err.message}`);
+  }
+}
+await acquirePort();
 
 const db = openDb(join(dataDir, "ozturk.db"));
 
@@ -111,11 +157,8 @@ const ports = { http: HTTP_PORT, https: certDir ? HTTPS_PORT : undefined };
 
 const { app } = createApp({ db, dataDir, baseDir, publicDir, embedded: embeddedFiles, ports, version: VERSION });
 
-try {
-  Bun.serve({ port: HTTP_PORT, hostname: "0.0.0.0", fetch: app.fetch, idleTimeout: 0 });
-} catch (e) {
-  fatal(`${HTTP_PORT} numaralı port açılamadı, başka bir program kullanıyor olabilir.\n${(e as Error).message}`);
-}
+handler = (req) => app.fetch(req);
+started = true;
 log(`Öztürk Stok ${VERSION} çalışıyor: http://localhost:${HTTP_PORT}`);
 
 if (certDir) {
