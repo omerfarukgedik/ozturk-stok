@@ -13,6 +13,6 @@ Stock, quick sale (80 mm thermal receipt), purchases, customer/supplier accounts
 
 - `bun run dev` — API (watch) + Vite on :5173 (data in `./data`).
 - `bun test` — API and price math tests. `bun run typecheck`.
-- `bun run build:win` — `dist/OzturkStok-<v>.zip` (standalone exe + shortcut `.bat` + `KURULUM.md`). It temporarily rewrites `server/embedded.ts` to bake `web/dist` and `seed/products.csv` into the exe, then restores the placeholder; never commit the generated version. Target is `bun-windows-x64-baseline` (no AVX2 needed). Cross-builds from macOS cannot set the icon; the script patches the PE subsystem to GUI itself so no console window appears. Start-up errors go to `data/log.txt` and a message box (`fatal()` in `server/index.ts`).
+- `bun run build:win` — two forms. `dist/OzturkStok-<v>.zip`: official signed `bun.exe` + `app.js` + `public/` + `seed/`; use this one, Windows 11 Smart App Control blocks unsigned programs and downloaded `.bat` files. Never modify or patch `bun.exe`, that breaks its signature. `dist/ozturk-stok.exe`: standalone unsigned exe (baseline target, PE subsystem patched to GUI); the script temporarily rewrites `server/embedded.ts` for it, never commit the generated version. Start-up errors go to `data/log.txt` and a message box (`fatal()` in `server/index.ts`). Windows children must be spawned with `detached: true` if they should outlive the process (libuv kills them otherwise).
 
 Brand: small "Gedik Labs" mark in the sidebar, login and receipt footer (`web/public/gedik-labs-icon.svg`, from `../marka/`).

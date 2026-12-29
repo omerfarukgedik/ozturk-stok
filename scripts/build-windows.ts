@@ -1,8 +1,10 @@
-// Builds the Windows package: dist/OzturkStok/ (standalone exe with the UI and
-// starter product list baked in, shortcut script, docs) and a zip of it.
+// Builds both Windows forms:
+//   dist/OzturkStok-<v>.zip  signed bun.exe + app.js + public/ (works with Smart App Control)
+//   dist/ozturk-stok.exe     one standalone, unsigned exe with the UI baked in
 // Run on any OS: `bun run build:win`
 import { $ } from "bun";
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
@@ -33,7 +35,7 @@ writeFileSync(
     "",
   ].join("\n"),
 );
-const exe = join(out, "ozturk-stok.exe");
+const exe = join(root, "dist", "ozturk-stok.exe");
 // "baseline" runs on older shop PCs too (the default target needs AVX2).
 const target = "bun-windows-x64-baseline";
 try {
@@ -60,27 +62,26 @@ function hideConsole(file: string) {
   writeFileSync(file, buf);
 }
 
-console.log("3/4 Dosyalar kopyalanıyor");
+console.log("3/4 İmzalı bun.exe paketi hazırlanıyor");
+// Windows 11 Smart App Control blocks unsigned programs and downloaded .bat files, and has
+// no per-app exception. Our own .exe is unsigned, so the zip runs app.js with the official
+// bun.exe, unmodified, which keeps its valid signature. No scripts are shipped.
+await $`bun build server/index.ts --target=bun --define ${'process.env.OZTURK_PACKAGED="1"'} --outfile ${join(out, "app.js")}`.cwd(root).quiet();
+const bunExe = join(process.env.BUN_INSTALL ?? join(homedir(), ".bun"), "install", "cache", `${target}-v${Bun.version}`);
+assertSigned(bunExe);
+cpSync(bunExe, join(out, "bun.exe"));
+cpSync(dist, join(out, "public"), { recursive: true });
+mkdirSync(join(out, "seed"));
+cpSync(join(root, "seed", "products.csv"), join(out, "seed", "products.csv"));
 cpSync(join(root, "KURULUM.md"), join(out, "KURULUM.md"));
 cpSync(join(root, "scripts", "icon.ico"), join(out, "ozturk.ico"));
 
-// Removes the "downloaded from the internet" mark (otherwise SmartScreen can block the
-// exe silently), then creates the Desktop shortcut and the Startup one (starts hidden).
-const lnk = (folder: string, args: string) =>
-  `powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('${folder}')+'\\Ozturk Stok.lnk'); $s.TargetPath='%~dp0ozturk-stok.exe'; $s.Arguments='${args}'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0ozturk.ico'; $s.Save()"`;
-writeFileSync(
-  join(out, "baslangica-ekle.bat"),
-  [
-    "@echo off",
-    `powershell -NoProfile -Command "Get-ChildItem -LiteralPath '%~dp0' -Recurse | Unblock-File"`,
-    'if exist "%~dp0Ozturk Stok.vbs" del "%~dp0Ozturk Stok.vbs"',
-    lnk("Desktop", ""),
-    lnk("Startup", "--no-open"),
-    "echo Masaustu ve Baslangic kisayollari olusturuldu.",
-    "pause",
-    "",
-  ].join("\r\n"),
-);
+/** The PE header must point at an embedded Authenticode signature. */
+function assertSigned(file: string) {
+  const buf = readFileSync(file);
+  const size = buf.readUInt32LE(buf.readUInt32LE(0x3c) + 24 + 112 + 4 * 8 + 4);
+  if (!size) throw new Error(`${file} is not signed`);
+}
 
 console.log("4/4 Zip hazırlanıyor");
 await $`zip -qr OzturkStok-${version}.zip OzturkStok`.cwd(join(root, "dist"));

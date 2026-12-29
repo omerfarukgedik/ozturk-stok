@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { createApp } from "./app";
 import { scheduleDailyBackup } from "./backup";
@@ -10,9 +10,23 @@ import pkg from "../package.json";
 const VERSION = pkg.version;
 const args = new Set(process.argv.slice(2));
 
-// Compiled .exe: everything lives next to the executable. Dev: project root.
-const compiled = !/^bun(\.exe)?$/i.test(basename(process.execPath));
-const baseDir = compiled ? dirname(process.execPath) : resolve(import.meta.dir, "..");
+// Two shipped forms (see scripts/build-windows.ts): one compiled .exe, or app.js run by
+// the signed bun.exe. In both, everything lives next to the program. Dev: project root.
+const packaged = process.env.OZTURK_PACKAGED === "1"; // set with --define at build time
+const compiled = !packaged && !/^bun(\.exe)?$/i.test(basename(process.execPath));
+const installed = packaged || compiled;
+
+// bun.exe is a console program: restart without a console window and let this one close.
+if (packaged && process.platform === "win32" && !args.has("--server")) {
+  Bun.spawn([process.execPath, import.meta.path, "--server", ...args], {
+    stdio: ["ignore", "ignore", "ignore"],
+    detached: true,
+    windowsHide: true,
+  }).unref();
+  process.exit(0);
+}
+
+const baseDir = packaged ? import.meta.dir : compiled ? dirname(process.execPath) : resolve(import.meta.dir, "..");
 const dataDir = resolve(process.env.OZTURK_DATA ?? join(baseDir, "data"));
 mkdirSync(dataDir, { recursive: true });
 
@@ -42,7 +56,7 @@ function fatal(msg: string): never {
       Bun.spawnSync(
         ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command",
           "Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show($env:OZ_MSG, 'Öztürk Stok', 'OK', 'Error') | Out-Null"],
-        { env: { ...process.env, OZ_MSG: `Öztürk Stok açılamadı.\n\n${msg}\n\nAyrıntılar: ${logFile}` } },
+        { windowsHide: true, env: { ...process.env, OZ_MSG: `Öztürk Stok açılamadı.\n\n${msg}\n\nAyrıntılar: ${logFile}` } },
       );
     } catch {}
   }
@@ -68,17 +82,19 @@ const EDGE_PATHS = [
   "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
 ];
 function openBrowser(url: string) {
-  const opts = { stdio: ["ignore", "ignore", "ignore"] as ["ignore", "ignore", "ignore"] };
+  // detached: on Windows a normal child is killed when this process exits, and a second
+  // copy exits right after opening the window, which made the window vanish at once.
+  const opts = { stdio: ["ignore", "ignore", "ignore"] as ["ignore", "ignore", "ignore"], detached: true };
   if (process.platform === "win32") {
     const edge = EDGE_PATHS.find(existsSync);
     try {
       if (!edge) throw new Error("Edge bulunamadı");
-      Bun.spawn([edge, `--app=${url}`, "--kiosk-printing", `--user-data-dir=${join(dataDir, "edge-profile")}`, "--start-maximized"], opts);
+      Bun.spawn([edge, `--app=${url}`, "--kiosk-printing", `--user-data-dir=${join(dataDir, "edge-profile")}`, "--start-maximized"], opts).unref();
       log(`Edge açıldı: ${edge}`);
     } catch (e) {
       log(`Edge açılamadı (${(e as Error).message}), varsayılan tarayıcı deneniyor`);
       try {
-        Bun.spawn(["cmd", "/c", "start", "", url], opts);
+        Bun.spawn(["cmd", "/c", "start", "", url], { ...opts, windowsHide: true }).unref();
       } catch (e2) {
         log(`Tarayıcı açılamadı: ${(e2 as Error).message}`);
       }
@@ -108,6 +124,8 @@ function tryListen(): Error | null {
   }
 }
 
+const pidFile = join(dataDir, "app.pid");
+
 /** Take the port, or open the window of the copy that already has it and exit. */
 async function acquirePort() {
   const waitUntil = async (ms: number) => {
@@ -125,9 +143,10 @@ async function acquirePort() {
     }
   };
   let err = await waitUntil(15_000);
-  if (err && compiled && process.platform === "win32") {
+  const oldPid = existsSync(pidFile) ? Number(readFileSync(pidFile, "utf8")) : 0;
+  if (err && installed && process.platform === "win32" && oldPid > 0 && oldPid !== process.pid) {
     log("Önceki kopya yanıt vermiyor, kapatılıp yeniden deneniyor");
-    Bun.spawnSync(["taskkill", "/F", "/IM", basename(process.execPath), "/FI", `PID ne ${process.pid}`]);
+    Bun.spawnSync(["taskkill", "/F", "/PID", String(oldPid), "/FI", `IMAGENAME eq ${basename(process.execPath)}`], { windowsHide: true });
     err = await waitUntil(5_000);
   }
   if (err) {
@@ -135,6 +154,9 @@ async function acquirePort() {
   }
 }
 await acquirePort();
+try {
+  writeFileSync(pidFile, String(process.pid));
+} catch {}
 
 const db = openDb(join(dataDir, "ozturk.db"));
 
@@ -182,7 +204,7 @@ if (!publicDir && !Object.keys(embeddedFiles).length) log("Arayüz dosyaları (p
 
 scheduleDailyBackup(db, log);
 
-if (compiled && !args.has("--no-open")) openBrowser(`http://localhost:${HTTP_PORT}`);
+if (installed && !args.has("--no-open")) openBrowser(`http://localhost:${HTTP_PORT}`);
 
 const shutdown = () => {
   try {

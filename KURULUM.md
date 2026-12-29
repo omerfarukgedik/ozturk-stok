@@ -8,21 +8,35 @@ Uygulama dükkandaki Windows bilgisayarda çalışır. Veriler o bilgisayarda du
 
 ## 1. Dosyaları yerleştirin
 
-1. GitHub'daki sürüm sayfasından (Releases) `OzturkStok-1.0.0.zip` dosyasını indirip açın.
+1. GitHub'daki sürüm sayfasından (Releases) `OzturkStok-….zip` dosyasını indirip açın.
 2. İçindeki `OzturkStok` klasörünü `C:\OzturkStok` olarak kopyalayın. Masaüstüne ya da İndirilenler'e koymayın.
 
-Klasörde şunlar olmalı: `ozturk-stok.exe`, `baslangica-ekle.bat`, `ozturk.ico`, bu dosya. Arayüz ve başlangıç ürün listesi exe'nin içindedir.
+Klasörde şunlar olmalı: `bun.exe`, `app.js`, `public\`, `seed\`, `ozturk.ico`, bu dosya. `bun.exe` programı çalıştıran, imzalı hazır bir yazılımdır.
 
-Sadece `ozturk-stok.exe` dosyasını indirip bir klasöre koymak da yeterlidir; çift tıklayınca açılır. Kısayollar için zip'i kullanın.
-
-1.0.0 sürümünden geçiyorsanız: yeni klasörü eskisinin üzerine kopyalayın (`data\` korunur) ve `baslangica-ekle.bat` dosyasını bir kez daha çalıştırın.
+**1.0.2 veya daha eskisinden geçiyorsanız:** Görev Yöneticisi'nden `ozturk-stok.exe`'yi kapatın, yeni dosyaları aynı klasöre kopyalayın (`data\` klasörüne dokunmayın), eski `ozturk-stok.exe` ve `baslangica-ekle.bat` dosyalarını ve eski masaüstü kısayolunu silin. Sonra 2. adımdaki kısayolları oluşturun.
 
 ## 2. Kısayolları oluşturun
 
-`baslangica-ekle.bat` dosyasına çift tıklayın. Bu iki şey yapar:
+**Masaüstü kısayolu:**
 
-- **Masaüstüne "Ozturk Stok" kısayolu koyar.** Uygulamayı açmak için bunu kullanın.
-- **Bilgisayar açılınca uygulamayı arka planda başlatır.** Telefon, bilgisayarda kimse uygulamayı açmasa da bağlanabilir.
+1. Masaüstünde boş yere sağ tıklayın → **Yeni → Kısayol**.
+2. Konum kutusuna şunu yapıştırın:
+
+   ```
+   C:\OzturkStok\bun.exe C:\OzturkStok\app.js
+   ```
+
+3. **İleri** deyin, ad olarak `Ozturk Stok` yazıp **Son** deyin.
+4. İsterseniz simge: kısayola sağ tıklayın → **Özellikler → Simge Değiştir** → `C:\OzturkStok\ozturk.ico`.
+
+**Bilgisayar açılınca kendiliğinden başlasın (telefon için önerilir):**
+
+1. **Windows + R** tuşlarına basın, `shell:startup` yazıp Enter'a basın.
+2. Açılan klasörde aynı şekilde bir kısayol daha oluşturun, konum olarak şunu yazın. Eski sürümden kalan `Ozturk Stok` kısayolu varsa önce onu silin.
+
+   ```
+   C:\OzturkStok\bun.exe C:\OzturkStok\app.js --no-open
+   ```
 
 ## 3. İlk açılış
 
@@ -61,7 +75,7 @@ Telefon tarayıcıları kamerayı sadece güvenli (`https://`) adreslerde açar.
 
 3. Son komutun gösterdiği klasördeki `rootCA.pem` dosyasını telefona gönderin (USB, e-posta vb.).
 4. Telefonda: **Ayarlar → Güvenlik → Şifreleme ve kimlik bilgileri → Sertifika yükle → CA sertifikası** yolundan `rootCA.pem` dosyasını seçin. Menü adları markaya göre biraz değişebilir.
-5. Bilgisayarı yeniden başlatın (ya da Görev Yöneticisi'nden `ozturk-stok.exe`'yi kapatıp kısayolla tekrar açın).
+5. Bilgisayarı yeniden başlatın (ya da Görev Yöneticisi'nden `bun.exe`'yi kapatıp kısayolla tekrar açın).
 6. Telefonda artık `https://192.168.1.50:3443` adresini kullanın. Ayarlar'daki QR kendiliğinden bu adresi gösterir.
 
 ## 5. Termal fiş yazıcısı
@@ -90,24 +104,25 @@ Telefon tarayıcıları kamerayı sadece güvenli (`https://`) adreslerde açar.
 
 **Yedekten geri dönmek için:**
 
-1. Görev Yöneticisi'nden `ozturk-stok.exe`'yi sonlandırın.
+1. Görev Yöneticisi'nden `bun.exe`'yi sonlandırın.
 2. `C:\OzturkStok\data\` içindeki `ozturk.db`, `ozturk.db-wal` ve `ozturk.db-shm` dosyalarını başka bir yere taşıyın.
 3. Yedek dosyasını (örn. `ozturk-2026-11-20_090000.db`) `C:\OzturkStok\data\ozturk.db` adıyla kopyalayın.
 4. Uygulamayı kısayoldan tekrar açın.
 
 ## 8. Güncelleme
 
-Yeni sürümde sadece `ozturk-stok.exe` dosyasını değiştirin (önce Görev Yöneticisi'nden kapatın). **`data\` klasörüne dokunmayın**, tüm kayıtlar orada.
+Görev Yöneticisi'nden `bun.exe`'yi kapatın, yeni zip'in içindekileri `C:\OzturkStok` üzerine kopyalayın. **`data\` klasörüne dokunmayın**, tüm kayıtlar orada.
 
 ## Sorun giderme
 
-- **Telefon bağlanamıyor:** Telefon dükkan Wi-Fi'ında mı? Bilgisayarın IP adresi değişmiş olabilir (Ayarlar'da güncel adres yazar). Güvenlik Duvarı'nda `ozturk-stok.exe` için "Özel ağ" izni açık mı?
+- **Telefon bağlanamıyor:** Telefon dükkan Wi-Fi'ında mı? Bilgisayarın IP adresi değişmiş olabilir (Ayarlar'da güncel adres yazar). Güvenlik Duvarı'nda `bun.exe` için "Özel ağ" izni açık mı?
 - **Kamera açılmıyor:** Adres `https://` ile mi başlıyor? Değilse 4. adımdaki sertifika kurulumunu yapın.
 - **Fiş yazdırma penceresi çıkıyor:** Uygulamayı masaüstündeki kısayoldan açın. Açık başka bir Edge penceresinden açılırsa pencere çıkabilir.
 - **Kısayola tıklayınca hiçbir şey olmuyor:**
   1. Birkaç saniye bekleyin; ilk açılış 5-10 saniye sürebilir. Uygulama açılamazsa hata mesajı ekrana gelir.
-  2. `C:\OzturkStok\data\log.txt` var mı? Yoksa exe hiç çalışmamıştır. **Windows Güvenliği → Virüs ve tehdit koruması → Koruma geçmişi**'ne bakın; `ozturk-stok.exe` engellendiyse "İzin ver" deyin (imzasız exe'lerde yanlış alarm olabilir).
+  2. `C:\OzturkStok\data\log.txt` var mı? Yoksa program hiç çalışmamıştır. Kısayoldaki yolu kontrol edin, sonra **Windows Güvenliği → Koruma geçmişi**'ne bakın.
   3. `log.txt` varsa son satırları uygulamayı yapan kişiye gönderin.
+- **"Akıllı Uygulama Denetimi engelledi":** Bu özellik imzasız programları engeller. Tek dosyalık `ozturk-stok.exe` imzasızdır, zip'teki paketi kullanın. 4. adımdaki `mkcert.exe` de engellenebilir.
 - **Kayıt defteri:** Açılış adımları ve hatalar `C:\OzturkStok\data\log.txt` dosyasına yazılır.
 
 ---
