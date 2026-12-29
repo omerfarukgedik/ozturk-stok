@@ -33,6 +33,8 @@ describe("money", () => {
 describe("api", () => {
   let call: (method: string, path: string, body?: unknown) => Promise<{ status: number; json: any }>;
 
+  let callRaw: (path: string, text: string) => Promise<{ status: number; json: any }>;
+
   beforeEach(async () => {
     const db = openDb(":memory:");
     const { app } = createApp({ db, dataDir: "/tmp", baseDir: "/tmp" });
@@ -45,6 +47,10 @@ describe("api", () => {
       });
       const set = res.headers.get("set-cookie");
       if (set) cookie = set.split(";")[0];
+      return { status: res.status, json: await res.json() };
+    };
+    callRaw = async (path, text) => {
+      const res = await app.request(path, { method: "POST", headers: { cookie }, body: text });
       return { status: res.status, json: await res.json() };
     };
     expect((await call("GET", "/api/products")).status).toBe(401);
@@ -145,7 +151,36 @@ describe("api", () => {
   });
 
   test("csv import", async () => {
-    const res = await call("POST", "/api/import/products", undefined);
-    expect(res.status).toBe(400);
+    expect((await call("POST", "/api/import/products", undefined)).status).toBe(400);
+  });
+
+  test("csv import updates prices of known products and adds the rest", async () => {
+    const add = async (name: string, unit: string, buy_price: number, sell_price: number) =>
+      (await call("POST", "/api/products", { name, unit, buy_price, sell_price, initial_stock: 5 })).json;
+    const seka = await add("Seka kağıt", "kg", 4000, 6000);
+    const soup = await add("14 oz takım çorba", "adet", 83000, 0);
+    await add("Petkap 750 gr sızdırmaz 100 adet", "paket", 20000, 0);
+
+    const csv = [
+      "ad;birim;alis;satis",
+      "SEKA KAĞIT;kg;46;",
+      "14 oz takım çorba 500 adet;adet;925;",
+      "Petkap 250 gr sızdırmaz 100 adet;paket;82,50;",
+    ].join("\n");
+    const rows = (await callRaw("/api/import/preview", csv)).json;
+    expect(rows.map((r: any) => [r.match_id, r.similar_ids])).toEqual([
+      [seka.id, []],
+      [null, [soup.id]],
+      [null, []],
+    ]);
+
+    const pick = [seka.id, soup.id, null];
+    const body = { rows: rows.map((r: any, i: number) => ({ ...r, product_id: pick[i] })) };
+    expect((await call("POST", "/api/import/products", body)).json).toEqual({ added: 1, updated: 2 });
+    const after = (await call("GET", `/api/products/${seka.id}`)).json;
+    expect([after.buy_price, after.sell_price, after.stock_qty]).toEqual([4600, 6000, 5]);
+
+    body.rows[1].product_id = seka.id;
+    expect((await call("POST", "/api/import/products", body)).status).toBe(400);
   });
 });

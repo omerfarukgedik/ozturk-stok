@@ -1,5 +1,6 @@
 import { Download, Package, Plus, Search, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ImportPreview, type PreviewRow } from "../components/ImportPreview";
 import { ProductForm } from "../components/ProductForm";
 import { Badge, Button, Card, cx, Empty, Input, PageHeader, Select, toast } from "../components/ui";
 import { api, qtyFmt, tlShort, useApi, type Product } from "../lib/api";
@@ -19,6 +20,7 @@ export function Products() {
   const [filter, setFilter] = useState(hashQuery().get("f") ?? "");
   const [cat, setCat] = useState("");
   const [form, setForm] = useState(false);
+  const [imported, setImported] = useState<{ preview: PreviewRow[]; products: Product[] } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -33,8 +35,9 @@ export function Products() {
 
   async function importCsv(file: File) {
     try {
-      const r = await api<{ added: number; skipped: string[] }>("/api/import/products", { raw: await file.text() });
-      toast.ok(`${r.added} ürün eklendi${r.skipped.length ? `, ${r.skipped.length} atlandı` : ""}`);
+      const preview = await api<PreviewRow[]>("/api/import/preview", { raw: await file.text() });
+      if (!preview.length) return toast.err("Dosyada ürün yok");
+      setImported({ preview, products: await api<Product[]>("/api/products?limit=2000") });
     } catch (e) {
       toast.err((e as Error).message);
     }
@@ -43,7 +46,7 @@ export function Products() {
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader title="Ürünler" sub={`${rows.length} ürün · stok değeri (alış) ${tlShort(Math.round(stockValue))}`}>
-        <Button variant="ghost" size="sm" onClick={() => fileRef.current?.click()} title="CSV'den ürün ekle">
+        <Button variant="ghost" size="sm" onClick={() => fileRef.current?.click()} title="CSV'den ürün ekle, fiyat güncelle">
           <Upload size={16} /> İçe aktar
         </Button>
         <a href="/api/export/products.csv">
@@ -54,7 +57,11 @@ export function Products() {
         <Button variant="primary" onClick={() => setForm(true)}>
           <Plus size={16} /> Yeni ürün
         </Button>
-        <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => e.target.files?.[0] && importCsv(e.target.files[0])} />
+        <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = ""; // so the same file can be picked again
+            if (file) importCsv(file);
+          }} />
       </PageHeader>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -125,6 +132,7 @@ export function Products() {
           </div>
         )}
       </Card>
+      {imported && <ImportPreview {...imported} onClose={() => setImported(null)} />}
       <ProductForm open={form} onClose={() => setForm(false)} onSaved={(p) => go(`urunler/${p.id}`)} />
     </div>
   );

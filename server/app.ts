@@ -5,7 +5,7 @@ import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { streamSSE } from "hono/streaming";
 import { backupDir, listBackups, runBackup } from "./backup";
-import { exportProductsCsv, importProductsCsv } from "./csv";
+import { applyProductRows, exportProductsCsv, previewProductsCsv } from "./csv";
 import { getSetting, setSetting, type DB } from "./db";
 import { registerAccounts } from "./routes/accounts";
 import { registerProducts } from "./routes/products";
@@ -266,10 +266,15 @@ export function createApp(opts: AppOptions) {
     }),
   );
 
-  app.post("/api/import/products", async (c) => {
+  app.post("/api/import/preview", async (c) => {
     const text = await c.req.text();
     if (!text.trim()) bad("Dosya boş");
-    const r = importProductsCsv(db, text);
+    return c.json(previewProductsCsv(db, text));
+  });
+
+  app.post("/api/import/products", async (c) => {
+    const b = await body<{ rows: Parameters<typeof applyProductRows>[1] }>(c);
+    const r = applyProductRows(db, b.rows);
     emit("products");
     return c.json(r);
   });

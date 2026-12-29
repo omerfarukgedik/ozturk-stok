@@ -96,6 +96,7 @@ Telefon tarayıcıları kamerayı sadece güvenli (`https://`) adreslerde açar.
 | Tahsilat / tedarikçiye ödeme | Cari hesaplar → kişi → **Tahsilat / Ödeme gir** | |
 | İade / yanlış fiş | Fişler → fiş (ya da fişin barkodunu okutun) → **İade al / İptal et** | |
 | Sayım | Telefonda Okut → **Sayım** | |
+| Toplu ürün / fiyat | Ürünler → **İçe aktar** → CSV dosyası: yenileri ekler, var olanların fiyatını günceller. Kaydetmeden önce listeyi gösterir, stoğa dokunmaz | |
 
 ## 7. Yedekler
 
